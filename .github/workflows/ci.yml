@@ -17,7 +17,7 @@ jobs:
         working-directory: modules/contractmesh
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra dev
       - run: uv run ruff check .
       - run: uv run mypy src
@@ -61,7 +61,7 @@ jobs:
         working-directory: modules/contractmesh
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra dev
       - run: uv run alembic upgrade head
       - run: uv run pytest tests/unit tests/integration -v
@@ -136,7 +136,7 @@ jobs:
         working-directory: modules/contractmesh
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra dev
       - name: pip-audit
         run: uv run pip-audit
