@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 RUN groupadd --system app && useradd --system --gid app --create-home app
 WORKDIR /app
