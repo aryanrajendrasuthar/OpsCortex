@@ -1,0 +1,25 @@
+# Override for CI/integration runs: isolates test data from local dev data
+# and disables restart/host port persistence assumptions dev relies on.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d \
+#          postgres redis migrate api worker seed provider consumer
+# (dashboard is intentionally omitted — the golden-path test only exercises the API.)
+
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: contractmesh_test
+    ports: []
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/contractmesh_test
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/contractmesh_test
+      OPCORTEX_ENV: test
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/contractmesh_test
+      OPCORTEX_ENV: test

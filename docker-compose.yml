@@ -1,0 +1,128 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-opcortex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opcortex}
+      POSTGRES_DB: ${POSTGRES_DB:-contractmesh}
+    ports:
+      - "5432:5432"
+    volumes:
+      - opcortex_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opcortex}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: modules/contractmesh
+      dockerfile: Dockerfile.api
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/${POSTGRES_DB:-contractmesh}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: modules/contractmesh
+      dockerfile: Dockerfile.api
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/${POSTGRES_DB:-contractmesh}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./.secrets:/app/.secrets:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: modules/contractmesh
+      dockerfile: Dockerfile.worker
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-opcortex}:${POSTGRES_PASSWORD:-opcortex}@postgres:5432/${POSTGRES_DB:-contractmesh}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./.secrets:/app/.secrets:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  dashboard:
+    build:
+      context: apps/dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    depends_on:
+      - api
+
+  seed:
+    build:
+      context: .
+      dockerfile: examples/demo-service/Dockerfile
+    entrypoint: ["python", "-m", "demo_service.seed"]
+    environment:
+      CONTRACTMESH_API_URL: http://api:8000
+      SEED_OUTPUT_PATH: /shared/demo_api_key
+    volumes:
+      - ./.secrets/demo:/shared
+    depends_on:
+      - api
+
+  provider:
+    build:
+      context: .
+      dockerfile: examples/demo-service/Dockerfile
+    command: ["uvicorn", "demo_service.provider:app", "--host", "0.0.0.0", "--port", "9001"]
+    ports:
+      - "9001:9001"
+    environment:
+      CONTRACTMESH_API_URL: http://api:8000
+      SEED_OUTPUT_PATH: /shared/demo_api_key
+    volumes:
+      - ./.secrets/demo:/shared
+    depends_on:
+      - seed
+
+  consumer:
+    build:
+      context: .
+      dockerfile: examples/demo-service/Dockerfile
+    command: ["uvicorn", "demo_service.consumer:app", "--host", "0.0.0.0", "--port", "9002"]
+    ports:
+      - "9002:9002"
+    environment:
+      CONTRACTMESH_API_URL: http://api:8000
+      PROVIDER_URL: http://provider:9001
+      SEED_OUTPUT_PATH: /shared/demo_api_key
+    volumes:
+      - ./.secrets/demo:/shared
+    depends_on:
+      - seed
+      - provider
+
+volumes:
+  opcortex_postgres_data:

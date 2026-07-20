@@ -1,0 +1,28 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.5.0
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: ^modules/contractmesh/
+
+  - repo: local
+    hooks:
+      - id: mypy-contractmesh
+        name: mypy (contractmesh)
+        entry: bash -c 'cd modules/contractmesh && uv run mypy src'
+        language: system
+        files: ^modules/contractmesh/src/.*\.py$
+        pass_filenames: false
+
+      - id: prettier-dashboard
+        name: prettier (dashboard)
+        entry: bash -c 'cd apps/dashboard && npx prettier --check .'
+        language: system
+        files: ^apps/dashboard/.*\.(ts|tsx|css)$
+        pass_filenames: false
