@@ -1,0 +1,26 @@
+title = "OpsCortex gitleaks config"
+
+[extend]
+useDefault = true
+
+# Catch accidentally-committed private key material (dev RSA keypair, field
+# encryption keys, etc.) that the default ruleset may not flag on its own.
+[[rules]]
+id = "opcortex-pem-private-key"
+description = "PEM-encoded private key"
+regex = '''-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'''
+tags = ["key", "private-key"]
+
+[[rules]]
+id = "opcortex-api-key-format"
+description = "OpsCortex ContractMesh API key"
+regex = '''ocm_live_[A-Za-z0-9_-]{32,}'''
+tags = ["key", "api-key"]
+
+[allowlist]
+description = "Paths that never contain real secrets"
+paths = [
+  '''.env.example''',
+  '''docs/''',
+  '''.*\.md''',
+]
