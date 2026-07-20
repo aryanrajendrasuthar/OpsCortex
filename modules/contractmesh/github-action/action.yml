@@ -1,0 +1,48 @@
+name: "ContractMesh Validate"
+description: "Blocks a deploy if it would break a downstream consumer's API contract"
+author: "OpsCortex"
+
+inputs:
+  service-name:
+    description: "The service being deployed, as registered in ContractMesh"
+    required: true
+  version:
+    description: "Version being deployed (e.g. the commit SHA)"
+    required: true
+  api-key:
+    required: true
+  api-url:
+    description: "ContractMesh API base URL"
+    required: false
+    default: "https://api.opcortex.dev"
+  fail-on-breaking:
+    description: "Fail the build if a breaking change is detected"
+    required: false
+    default: "true"
+  slack-notify:
+    description: "Post a Slack message when a breaking change is detected"
+    required: false
+    default: "false"
+  slack-webhook-url:
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "Whether validation passed"
+    value: ${{ steps.validate.outputs.passed }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: validate
+      shell: bash
+      run: python3 "${{ github.action_path }}/validate.py"
+      env:
+        CONTRACTMESH_SERVICE_NAME: ${{ inputs.service-name }}
+        CONTRACTMESH_VERSION: ${{ inputs.version }}
+        CONTRACTMESH_API_KEY: ${{ inputs.api-key }}
+        CONTRACTMESH_API_URL: ${{ inputs.api-url }}
+        CONTRACTMESH_FAIL_ON_BREAKING: ${{ inputs.fail-on-breaking }}
+        CONTRACTMESH_SLACK_NOTIFY: ${{ inputs.slack-notify }}
+        CONTRACTMESH_SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
